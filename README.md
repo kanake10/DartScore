@@ -1,6 +1,6 @@
 # DartScore
 
-A darts scorekeeper for Android and iOS, built with Kotlin Multiplatform and Compose Multiplatform. Score 501/301 and Cricket games, catch busts automatically, and review full match statistics.
+A darts scorekeeper for Android and iOS, built with Kotlin Multiplatform. Score 501/301 and Cricket games, catch busts automatically, and review full match statistics.
 
 ## Preview
 
