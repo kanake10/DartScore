@@ -18,5 +18,3 @@ A darts scorekeeper for Android and iOS, built with Kotlin Multiplatform and Com
 - **Android:** `./gradlew :androidApp:assembleDebug`, or use the run configuration in Android Studio
 - **iOS:** open `iosApp/` in Xcode and run
 
-
-# DartScore

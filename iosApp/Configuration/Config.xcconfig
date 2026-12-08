@@ -1,0 +1,10 @@
+TEAM_ID=
+
+PRODUCT_NAME=DartScore
+PRODUCT_BUNDLE_IDENTIFIER=com.example.dartscore.DartScore$(TEAM_ID)
+
+CURRENT_PROJECT_VERSION=1
+MARKETING_VERSION=1.0
+
+// Name shown under the home-screen icon
+INFOPLIST_KEY_CFBundleDisplayName=DartScore
