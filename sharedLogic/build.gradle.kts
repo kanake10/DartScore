@@ -3,6 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 kotlin {
@@ -26,12 +28,27 @@ kotlin {
             isIncludeAndroidResources = true
         }
     }
+    compilerOptions {
+        // Room generates the actual for DartDatabaseConstructor on each platform.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
     sourceSets {
         commonMain.dependencies {
-            // put your Multiplatform dependencies here
+            api(libs.room.runtime)
+            implementation(libs.sqlite.bundled)
+            api(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
     }
+}
+
+extensions.configure<androidx.room3.gradle.RoomExtension> {
+    schemaDirectory("$projectDir/schemas")
+}
+
+dependencies {
+    // Room's code generator, for each target.
+    listOf("kspAndroid", "kspIosArm64", "kspIosSimulatorArm64").forEach { add(it, libs.room.compiler) }
 }

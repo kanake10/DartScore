@@ -44,13 +44,19 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dartscore.dart.GameType
+import com.example.dartscore.dart.bestOfOptions
+import com.example.dartscore.dart.legsToWin
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-fun SetupScreen(onStart: (GameType, List<String>) -> Unit) {
+fun SetupScreen(
+    onStart: (gameType: GameType, names: List<String>, bestOf: Int) -> Unit,
+    onHistory: (() -> Unit)? = null,
+) {
     var gameType by remember { mutableStateOf(GameType.GAME_501) }
+    var bestOf by remember { mutableIntStateOf(3) }
     var playerCount by remember { mutableIntStateOf(2) }
     var names by remember { mutableStateOf(List(4) { "" }) }
 
@@ -65,12 +71,12 @@ fun SetupScreen(onStart: (GameType, List<String>) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Wordmark(46.sp)
-                    Text(
-                        "Set up your match",
-                        color = DartColors.Text,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+//                    Text(
+//                        "Set up your match",
+//                        color = DartColors.Text,
+//                        fontSize = 20.sp,
+//                        fontWeight = FontWeight.SemiBold,
+//                    )
                 }
             }
 
@@ -78,7 +84,7 @@ fun SetupScreen(onStart: (GameType, List<String>) -> Unit) {
                 Modifier.padding(horizontal = 20.dp).padding(top = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SectionTitle("SELECT GAME")
+                SectionTitle("SELECT GAME MODE")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GameType.entries.forEach { type ->
                         Pill(type.label, gameType == type, Modifier.weight(1f)) { gameType = type }
@@ -92,6 +98,10 @@ fun SetupScreen(onStart: (GameType, List<String>) -> Unit) {
                         Pill("$count Players", playerCount == count, Modifier.weight(1f)) { playerCount = count }
                     }
                 }
+
+                Spacer(Modifier.height(4.dp))
+                SectionTitle("MATCH LENGTH")
+                MatchLengthPicker(bestOf) { bestOf = it }
 
                 Spacer(Modifier.height(4.dp))
                 SectionTitle("PLAYER NAMES")
@@ -120,8 +130,41 @@ fun SetupScreen(onStart: (GameType, List<String>) -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 NeonButton("START GAME") {
                     val finalNames = List(playerCount) { i -> names[i].trim().ifBlank { "Player ${i + 1}" } }
-                    onStart(gameType, finalNames)
+                    onStart(gameType, finalNames, bestOf)
                 }
+                if (onHistory != null) {
+                    OutlineButton("PAST MATCHES", onClick = onHistory)
+                }
+            }
+        }
+    }
+}
+
+/** Best of 1, 3, 5 … legs: minus and plus either side of the current length. */
+@Composable
+private fun MatchLengthPicker(bestOf: Int, onChange: (Int) -> Unit) {
+    val index = bestOfOptions.indexOf(bestOf)
+    DartCard(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircleChoice("–", selected = false, enabled = index > 0) { onChange(bestOfOptions[index - 1]) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    if (bestOf == 1) "Single leg" else "Best of $bestOf legs",
+                    color = DartColors.Text,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    if (bestOf == 1) "One game decides it" else "First to ${legsToWin(bestOf)} legs wins",
+                    color = DartColors.Muted,
+                    fontSize = 13.sp,
+                )
+            }
+            CircleChoice("+", selected = false, enabled = index < bestOfOptions.lastIndex) {
+                onChange(bestOfOptions[index + 1])
             }
         }
     }
