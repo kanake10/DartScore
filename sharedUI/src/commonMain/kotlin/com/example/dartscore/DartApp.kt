@@ -1,161 +1,151 @@
 package com.example.dartscore
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
-import com.example.dartscore.dart.MatchEngine
-import com.example.dartscore.dart.MatchState
-import com.example.dartscore.dart.TurnRecord
-import com.example.dartscore.data.MatchRepository
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.example.dartscore.data.InMemoryMatchHistory
+import com.example.dartscore.di.AppGraph
 import com.example.dartscore.ui.BackHandler
 import com.example.dartscore.ui.DartTheme
 import com.example.dartscore.ui.GameOverScreen
 import com.example.dartscore.ui.GameScreen
+import com.example.dartscore.ui.GameViewModel
 import com.example.dartscore.ui.HistoryScreen
+import com.example.dartscore.ui.HistoryViewModel
 import com.example.dartscore.ui.LegResultScreen
+import com.example.dartscore.ui.MatchScreen
 import com.example.dartscore.ui.QuitMatchDialog
 import com.example.dartscore.ui.SetupScreen
 import com.example.dartscore.ui.StatsScreen
 import com.example.dartscore.ui.TurnResultScreen
-import kotlin.time.Clock
-import kotlinx.coroutines.launch
+import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
+import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import kotlin.reflect.KClass
 
-private enum class Screen { Game, TurnResult, LegResult, GameOver, Stats }
+/** The whole app, with its ViewModels created from [graph]. */
+@Composable
+fun DartApp(graph: AppGraph) {
+    CompositionLocalProvider(LocalMetroViewModelFactory provides graph.metroViewModelFactory) {
+        DartAppContent()
+    }
+}
 
-private fun now(): Long = Clock.System.now().toEpochMilliseconds()
-
-/**
- * The whole app. [repository] saves finished legs and matches; without one (e.g. in previews)
- * the app works the same but keeps no history.
- */
+/** The app with an in-memory match history, for previews. */
 @Composable
 @Preview
-fun DartApp(repository: MatchRepository? = null) {
-    DartTheme {
-        var match by remember { mutableStateOf<MatchState?>(null) }
-        var screen by remember { mutableStateOf(Screen.Game) }
-        var showHistory by remember { mutableStateOf(false) }
-        var lastTurn by remember { mutableStateOf<TurnRecord?>(null) }
-        var confirmQuit by remember { mutableStateOf(false) }
-        val scope = rememberCoroutineScope()
-
-        val current = match
-
-        // Save whenever a leg is won, a winning turn is undone, or the match is decided.
-        if (current != null && repository != null) {
-            LaunchedEffect(current.id, current.finishedLegs.size) {
-                repository.save(current, now())
-            }
+fun DartAppPreview() {
+    val owner = remember {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
         }
+    }
+    val factory = remember {
+        val history = InMemoryMatchHistory()
+        object : MetroViewModelFactory() {
+            override val viewModelProviders: Map<KClass<out ViewModel>, () -> ViewModel> = mapOf(
+                GameViewModel::class to { GameViewModel(history) },
+                HistoryViewModel::class to { HistoryViewModel(history) },
+            )
+        }
+    }
+    CompositionLocalProvider(
+        LocalViewModelStoreOwner provides owner,
+        LocalMetroViewModelFactory provides factory,
+    ) {
+        DartAppContent()
+    }
+}
 
-        if (current == null) {
-            if (showHistory && repository != null) {
-                val matches by remember(repository) { repository.matches }.collectAsState(emptyList())
+@Composable
+private fun DartAppContent() {
+    DartTheme {
+        val game = metroViewModel<GameViewModel>()
+        val state by game.state.collectAsStateWithLifecycle()
+        var showHistory by rememberSaveable { mutableStateOf(false) }
+        var confirmQuit by rememberSaveable { mutableStateOf(false) }
+
+        val match = state.match
+        if (match == null) {
+            if (showHistory) {
+                val history = metroViewModel<HistoryViewModel>()
+                val matches by history.matches.collectAsStateWithLifecycle()
                 BackHandler { showHistory = false }
                 HistoryScreen(
                     matches = matches,
                     onBack = { showHistory = false },
-                    onClear = { scope.launch { repository.clearHistory() } },
+                    onClear = history::clearHistory,
                 )
             } else {
                 SetupScreen(
-                    onStart = { type, names, bestOf ->
-                        match = MatchEngine.newMatch(type, names, bestOf, startedAt = now())
-                        screen = Screen.Game
-                    },
-                    onHistory = repository?.let { { showHistory = true } },
+                    onStart = game::startMatch,
+                    onHistory = { showHistory = true },
                 )
             }
             return@DartTheme
         }
 
-        val newGame = {
-            match = null
-            screen = Screen.Game
-        }
-        val undo = {
-            match = MatchEngine.undo(current)
-            screen = Screen.Game
-        }
-        val nextLeg = {
-            match = MatchEngine.nextLeg(current)
-            screen = Screen.Game
-        }
-        val afterLeg = when {
-            current.isOver -> Screen.GameOver
-            current.isLegOver -> Screen.LegResult
-            else -> Screen.Game
-        }
-
         // Back button (Android) / edge swipe (iOS). While the quit dialog is open, the dialog
         // handles back itself.
         BackHandler(enabled = !confirmQuit) {
-            when (screen) {
-                Screen.Game, Screen.LegResult -> confirmQuit = true
-                Screen.TurnResult -> screen = Screen.Game
-                Screen.Stats -> screen = afterLeg
-                Screen.GameOver -> newGame()
+            when (state.screen) {
+                MatchScreen.Game, MatchScreen.LegResult -> confirmQuit = true
+                MatchScreen.TurnResult -> game.continueGame()
+                MatchScreen.Stats -> game.closeStats()
+                MatchScreen.GameOver -> game.endMatch()
             }
         }
         if (confirmQuit) {
             QuitMatchDialog(
                 onQuit = {
                     confirmQuit = false
-                    newGame()
+                    game.endMatch()
                 },
                 onDismiss = { confirmQuit = false },
             )
         }
 
-        when (screen) {
-            Screen.Game -> GameScreen(
-                match = current,
-                onSubmit = { darts ->
-                    val (next, result) = MatchEngine.submitTurn(current, darts)
-                    if (result.accepted) {
-                        match = next
-                        lastTurn = result.record
-                        screen = when {
-                            next.isOver -> Screen.GameOver
-                            next.isLegOver -> Screen.LegResult
-                            else -> Screen.TurnResult
-                        }
-                    }
-                },
-                onUndo = undo,
-                onStats = { screen = Screen.Stats },
+        when (state.screen) {
+            MatchScreen.Game -> GameScreen(
+                match = match,
+                onSubmit = game::submitTurn,
+                onUndo = game::undo,
+                onStats = game::showStats,
                 onNewGame = { confirmQuit = true },
             )
 
-            Screen.TurnResult -> lastTurn?.let { record ->
-                TurnResultScreen(state = current.currentLeg, record = record, onContinue = { screen = Screen.Game })
+            MatchScreen.TurnResult -> state.lastTurn?.let { record ->
+                TurnResultScreen(state = match.currentLeg, record = record, onContinue = game::continueGame)
             }
 
-            Screen.LegResult -> LegResultScreen(
-                match = current,
-                onNextLeg = nextLeg,
-                onStats = { screen = Screen.Stats },
-                onUndo = undo,
+            MatchScreen.LegResult -> LegResultScreen(
+                match = match,
+                onNextLeg = game::nextLeg,
+                onStats = game::showStats,
+                onUndo = game::undo,
             )
 
-            Screen.GameOver -> GameOverScreen(
-                match = current,
-                onNewGame = newGame,
-                onStats = { screen = Screen.Stats },
-                onUndo = undo,
+            MatchScreen.GameOver -> GameOverScreen(
+                match = match,
+                onNewGame = game::endMatch,
+                onStats = game::showStats,
+                onUndo = game::undo,
             )
 
-            Screen.Stats -> StatsScreen(
-                match = current,
-                onBack = { screen = afterLeg },
+            MatchScreen.Stats -> StatsScreen(
+                match = match,
+                onBack = game::closeStats,
             )
         }
     }
 }
-

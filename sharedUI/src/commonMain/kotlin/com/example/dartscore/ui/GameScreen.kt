@@ -29,7 +29,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,12 @@ private data class DartEntry(val text: String = "", val multiplier: Int = 1) {
         get() = target?.let { t -> DartHit(t, if (t == 0) 1 else multiplier) }?.takeIf(DartGameEngine::isValid)
 }
 
+/** Saves the typed darts as text, multiplier, text, multiplier … */
+private val DartEntriesSaver = listSaver<List<DartEntry>, Any>(
+    save = { entries -> entries.flatMap { listOf(it.text, it.multiplier) } },
+    restore = { saved -> saved.chunked(2).map { (text, multiplier) -> DartEntry(text as String, multiplier as Int) } },
+)
+
 @Composable
 fun GameScreen(
     match: MatchState,
@@ -68,8 +75,11 @@ fun GameScreen(
     onNewGame: () -> Unit,
 ) {
     val state = match.currentLeg
-    // Fresh, empty darts whenever a turn is submitted or undone, and for each new leg.
-    var entries by remember(match.legNumber, state.turns.size) { mutableStateOf(List(3) { DartEntry() }) }
+    // Fresh, empty darts whenever a turn is submitted or undone, and for each new leg. Saveable so
+    // half-typed darts survive rotation, folding and process death.
+    var entries by rememberSaveable(match.legNumber, state.turns.size, stateSaver = DartEntriesSaver) {
+        mutableStateOf(List(3) { DartEntry() })
+    }
     val hits = entries.map { it.hit }
     val allValid = hits.all { it != null }
     val darts = hits.map { it ?: DartHit.MISS }

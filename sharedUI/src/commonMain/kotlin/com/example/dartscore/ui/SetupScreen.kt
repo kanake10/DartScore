@@ -20,7 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,15 +52,20 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+private val GameTypeSaver = Saver<GameType, String>(save = { it.name }, restore = { GameType.valueOf(it) })
+
+private val NamesSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
+
 @Composable
 fun SetupScreen(
     onStart: (gameType: GameType, names: List<String>, bestOf: Int) -> Unit,
     onHistory: (() -> Unit)? = null,
 ) {
-    var gameType by remember { mutableStateOf(GameType.GAME_501) }
-    var bestOf by remember { mutableIntStateOf(3) }
-    var playerCount by remember { mutableIntStateOf(2) }
-    var names by remember { mutableStateOf(List(4) { "" }) }
+    // Saveable so choices and typed names survive rotation, folding and process death.
+    var gameType by rememberSaveable(stateSaver = GameTypeSaver) { mutableStateOf(GameType.GAME_501) }
+    var bestOf by rememberSaveable { mutableIntStateOf(3) }
+    var playerCount by rememberSaveable { mutableIntStateOf(2) }
+    var names by rememberSaveable(stateSaver = NamesSaver) { mutableStateOf(List(4) { "" }) }
 
     DartScreen {
         Column(

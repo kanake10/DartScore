@@ -3,6 +3,10 @@ package com.example.dartscore.data
 import androidx.room3.withWriteTransaction
 import com.example.dartscore.dart.GameType
 import com.example.dartscore.dart.MatchState
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -21,16 +25,14 @@ data class SavedMatch(
 
 data class SavedLeg(val number: Int, val winner: Int, val startingPlayer: Int, val winnerDarts: Int)
 
-class MatchRepository internal constructor(private val db: DartDatabase) {
+/** Match history stored in the app's Room database. */
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class MatchRepository @Inject internal constructor(private val db: DartDatabase) : MatchHistory {
 
-    /** Saved matches, newest first. */
-    val matches: Flow<List<SavedMatch>> = db.matches.observeMatches().map { rows -> rows.map { it.toSavedMatch() } }
+    override val matches: Flow<List<SavedMatch>> = db.matches.observeMatches().map { rows -> rows.map { it.toSavedMatch() } }
 
-    /**
-     * Records the match as it stands: every leg won so far and, once decided, the winner.
-     * A match with no won legs (e.g. its first winning turn was undone) is removed.
-     */
-    suspend fun save(match: MatchState, now: Long) {
+    override suspend fun save(match: MatchState, now: Long) {
         val legs = match.finishedLegs
         db.withWriteTransaction {
             val dao = db.matches
@@ -55,7 +57,7 @@ class MatchRepository internal constructor(private val db: DartDatabase) {
         }
     }
 
-    suspend fun clearHistory() = db.matches.deleteAll()
+    override suspend fun clearHistory() = db.matches.deleteAll()
 
     fun close() = db.close()
 }

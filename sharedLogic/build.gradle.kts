@@ -2,9 +2,11 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.metro)
 }
 
 kotlin {
@@ -37,6 +39,8 @@ kotlin {
             api(libs.room.runtime)
             implementation(libs.sqlite.bundled)
             api(libs.kotlinx.coroutines.core)
+            // Match state is serializable so an unfinished match survives process death.
+            api(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
