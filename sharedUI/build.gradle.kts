@@ -19,6 +19,7 @@ kotlin {
             isStatic = true
         }
     }
+    jvm()
     android {
         namespace = "com.example.dartscore.sharedUI"
         compileSdk {
@@ -62,6 +63,10 @@ kotlin {
             implementation(libs.metrox.viewmodel.compose)
             // Shared back handling: Android back button/gesture and iOS edge swipe.
             implementation(libs.navigationevent.compose)
+        }
+        jvmMain.dependencies {
+            // Dispatchers.Main on desktop, which viewModelScope needs.
+            implementation(libs.kotlinx.coroutines.swing)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

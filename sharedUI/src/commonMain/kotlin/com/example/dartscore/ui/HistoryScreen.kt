@@ -48,7 +48,7 @@ fun TopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onBack),
+            Modifier.size(44.dp).focusHighlight(CircleShape).clip(CircleShape).clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.size(18.dp)) {
@@ -75,10 +75,16 @@ fun HistoryScreen(matches: List<SavedMatch>, onBack: () -> Unit, onClear: () -> 
             title = { Text("Clear match history?", color = DartColors.Text) },
             text = { Text("Every saved match will be deleted. This can't be undone.", color = DartColors.Muted) },
             confirmButton = {
-                TextButton(onClick = { confirmClear = false; onClear() }) { Text("CLEAR", color = DartColors.Bust) }
+                TextButton(
+                    onClick = { confirmClear = false; onClear() },
+                    modifier = Modifier.focusHighlight(RoundedCornerShape(50)),
+                ) { Text("CLEAR", color = DartColors.Bust) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("CANCEL", color = DartColors.Text) }
+                TextButton(
+                    onClick = { confirmClear = false },
+                    modifier = Modifier.focusHighlight(RoundedCornerShape(50)),
+                ) { Text("CANCEL", color = DartColors.Text) }
             },
         )
     }
@@ -87,7 +93,10 @@ fun HistoryScreen(matches: List<SavedMatch>, onBack: () -> Unit, onClear: () -> 
         Column(Modifier.fillMaxSize()) {
             TopBar("Past Matches", onBack) {
                 if (matches.isNotEmpty()) {
-                    TextButton(onClick = { confirmClear = true }) { Text("CLEAR", color = DartColors.Muted) }
+                    TextButton(
+                        onClick = { confirmClear = true },
+                        modifier = Modifier.focusHighlight(RoundedCornerShape(50)),
+                    ) { Text("CLEAR", color = DartColors.Muted) }
                 }
             }
             Column(

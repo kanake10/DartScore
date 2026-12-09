@@ -236,6 +236,33 @@ func render(px: Int, layer: Layer, shape: Shape = .square, opaque: Bool = false)
     return ctx.makeImage()!
 }
 
+/// The Android TV home screen banner: the board on the left, the wordmark on the right.
+/// Drawn in a 1600 × 900 canvas (16:9, like the 320 × 180dp banner).
+func renderBanner(width px: Int) -> CGImage {
+    let height = px * 9 / 16
+    let ctx = CGContext(
+        data: nil, width: px, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    )!
+    ctx.interpolationQuality = .high
+    ctx.setShouldAntialias(true)
+    let s = CGFloat(px) / 1600
+    ctx.translateBy(x: 0, y: CGFloat(height))
+    ctx.scaleBy(x: s, y: -s)
+
+    linearGradient(ctx, [backgroundTop, backgroundBottom], from: .zero, to: CGPoint(x: 0, y: 900))
+    let glow = CGGradient(colorsSpace: space, colors: [rgb(0x24405C, 0.9), rgb(0x24405C, 0)] as CFArray, locations: nil)!
+    ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 380, y: 420), startRadius: 0,
+                           endCenter: CGPoint(x: 380, y: 420), endRadius: 480, options: [])
+
+    let center = CGPoint(x: 380, y: 440), r: CGFloat = 340
+    drawBoard(ctx, center: center, radius: r)
+    drawDart(ctx, tip: CGPoint(x: center.x + r * 0.18, y: center.y - r * 0.46), degrees: -55, length: r * 0.70)
+    drawDart(ctx, tip: CGPoint(x: center.x + r * 0.30, y: center.y - r * 0.40), degrees: -40, length: r * 0.62)
+    drawWordmark(ctx, centerX: 1150, baseline: 510, width: 780)
+    return ctx.makeImage()!
+}
+
 func write(_ image: CGImage, _ path: String) {
     let url = URL(fileURLWithPath: path)
     try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -257,15 +284,20 @@ for scale in [1, 2, 3] {
     write(render(px: 160 * scale, layer: .full, shape: .roundedSquare), "\(launch)/LaunchLogo@\(scale)x.png")
 }
 
-// Android: adaptive-icon layers (108dp) and legacy icons (48dp) for each density.
-let res = "\(root)/androidApp/src/main/res"
-for (density, scale) in [("mdpi", 1.0), ("hdpi", 1.5), ("xhdpi", 2.0), ("xxhdpi", 3.0), ("xxxhdpi", 4.0)] {
-    let adaptive = Int(108 * scale), legacy = Int(48 * scale)
-    write(render(px: adaptive, layer: .foreground), "\(res)/mipmap-\(density)/ic_launcher_foreground.png")
-    write(render(px: adaptive, layer: .background, opaque: true), "\(res)/mipmap-\(density)/ic_launcher_background.png")
-    write(render(px: legacy, layer: .full, shape: .roundedSquare), "\(res)/mipmap-\(density)/ic_launcher.png")
-    write(render(px: legacy, layer: .full, shape: .circle), "\(res)/mipmap-\(density)/ic_launcher_round.png")
+// Android phone and TV apps: adaptive-icon layers (108dp) and legacy icons (48dp) for each density.
+for app in ["androidApp", "tvApp"] {
+    let res = "\(root)/\(app)/src/main/res"
+    for (density, scale) in [("mdpi", 1.0), ("hdpi", 1.5), ("xhdpi", 2.0), ("xxhdpi", 3.0), ("xxxhdpi", 4.0)] {
+        let adaptive = Int(108 * scale), legacy = Int(48 * scale)
+        write(render(px: adaptive, layer: .foreground), "\(res)/mipmap-\(density)/ic_launcher_foreground.png")
+        write(render(px: adaptive, layer: .background, opaque: true), "\(res)/mipmap-\(density)/ic_launcher_background.png")
+        write(render(px: legacy, layer: .full, shape: .roundedSquare), "\(res)/mipmap-\(density)/ic_launcher.png")
+        write(render(px: legacy, layer: .full, shape: .circle), "\(res)/mipmap-\(density)/ic_launcher_round.png")
+    }
 }
+
+// Android TV banner: 320 × 180dp, supplied at xhdpi (640 × 360px) so it stays sharp on 4K TVs.
+write(renderBanner(width: 640), "\(root)/tvApp/src/main/res/drawable-xhdpi/tv_banner.png")
 
 // Preview for the screenshots folder.
 write(render(px: 1024, layer: .full, shape: .roundedSquare), "\(root)/screenshots/app-icon.png")

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -16,10 +17,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -27,8 +32,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -53,11 +59,23 @@ import com.example.dartscore.dart.MatchState
 import com.example.dartscore.dart.PlayerState
 import com.example.dartscore.dart.cricketTargets
 
-/** What the player has typed for one dart. Blank means a miss. */
-private data class DartEntry(val text: String = "", val multiplier: Int = 1) {
+/** What the player has typed for one dart: the number (blank means a miss) and the ring. */
+@Stable
+private class DartEntry(text: String = "", initialMultiplier: Int = 1) {
+    val number = TextFieldState(text)
+    var multiplier by mutableIntStateOf(initialMultiplier)
+
+    val text: String get() = number.text.toString()
     val target: Int? get() = if (text.isBlank()) 0 else text.toIntOrNull()
     val hit: DartHit?
         get() = target?.let { t -> DartHit(t, if (t == 0) 1 else multiplier) }?.takeIf(DartGameEngine::isValid)
+
+    /** Digits only, at most two. A bull can't be trebled, so typing 25 drops back to single. */
+    val input = InputTransformation {
+        val digits = asCharSequence().filter(Char::isDigit).take(2).toString()
+        if (digits.length != length) replace(0, length, digits)
+        if (digits == "25" && multiplier == 3) multiplier = 1
+    }
 }
 
 /** Saves the typed darts as text, multiplier, text, multiplier … */
@@ -65,6 +83,9 @@ private val DartEntriesSaver = listSaver<List<DartEntry>, Any>(
     save = { entries -> entries.flatMap { listOf(it.text, it.multiplier) } },
     restore = { saved -> saved.chunked(2).map { (text, multiplier) -> DartEntry(text as String, multiplier as Int) } },
 )
+
+/** Screens at least this wide show the scoreboard and the dart entry side by side. */
+private val TwoPaneMinWidth = 760.dp
 
 @Composable
 fun GameScreen(
@@ -77,85 +98,120 @@ fun GameScreen(
     val state = match.currentLeg
     // Fresh, empty darts whenever a turn is submitted or undone, and for each new leg. Saveable so
     // half-typed darts survive rotation, folding and process death.
-    var entries by rememberSaveable(match.legNumber, state.turns.size, stateSaver = DartEntriesSaver) {
-        mutableStateOf(List(3) { DartEntry() })
+    val entries = rememberSaveable(match.legNumber, state.turns.size, saver = DartEntriesSaver) {
+        List(3) { DartEntry() }
     }
+    val overview = @Composable { MatchOverview(match) }
+    val turnEntry = @Composable { TurnEntry(state, entries, onSubmit, onUndo, onStats, onNewGame) }
+
+    DartScreen(maxContentWidth = 1100.dp) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (maxWidth >= TwoPaneMinWidth) {
+                // TV, desktop, tablets: the scores stay in view while the darts are entered.
+                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    GameColumn(Modifier.weight(1f)) { overview() }
+                    GameColumn(Modifier.weight(1f)) { turnEntry() }
+                }
+            } else {
+                GameColumn(Modifier.align(Alignment.TopCenter).widthIn(max = MaxContentWidth).padding(horizontal = 16.dp)) {
+                    overview()
+                    turnEntry()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameColumn(modifier: Modifier, content: @Composable () -> Unit) {
+    Column(
+        modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) { content() }
+}
+
+/** Header, legs and scores, plus whose turn it is in Cricket. */
+@Composable
+private fun MatchOverview(match: MatchState) {
+    val state = match.currentLeg
+    GameHeader(state.gameType)
+    LegBar(match)
+    Scoreboard(state, match)
+
+    if (state.gameType == GameType.CRICKET) {
+        Text(
+            "${state.players[state.currentPlayer].name} Turn",
+            Modifier.fillMaxWidth(),
+            color = DartColors.Neon,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        HorizontalDivider(color = DartColors.CardBorder)
+        Text(
+            "Hit the numbers to score points\nand close your marks.",
+            Modifier.fillMaxWidth(),
+            color = DartColors.Text,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The three darts of the current turn, the turn total and the turn's actions. */
+@Composable
+private fun TurnEntry(
+    state: GameState,
+    entries: List<DartEntry>,
+    onSubmit: (List<DartHit>) -> Unit,
+    onUndo: () -> Unit,
+    onStats: () -> Unit,
+    onNewGame: () -> Unit,
+) {
     val hits = entries.map { it.hit }
     val allValid = hits.all { it != null }
     val darts = hits.map { it ?: DartHit.MISS }
     val player = state.players[state.currentPlayer]
 
-    DartScreen {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            GameHeader(state.gameType)
-            LegBar(match)
-            Scoreboard(state, match)
+    SectionTitle("ENTER THREE DARTS", Modifier.fillMaxWidth().padding(top = 4.dp))
+    Text(
+        "Type the number (25 = bull, blank = miss) and pick the ring.",
+        color = DartColors.Muted,
+        fontSize = 12.sp,
+    )
+    entries.forEachIndexed { index, entry -> DartInputRow(index, entry) }
 
-            if (state.gameType == GameType.CRICKET) {
-                Text(
-                    "${player.name} Turn",
-                    Modifier.fillMaxWidth(),
-                    color = DartColors.Neon,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                )
-                HorizontalDivider(color = DartColors.CardBorder)
-                Text(
-                    "Hit the numbers to score points\nand close your marks.",
-                    Modifier.fillMaxWidth(),
-                    color = DartColors.Text,
-                    textAlign = TextAlign.Center,
-                )
-            }
+    if (state.gameType.isCountdown) {
+        val total = darts.sumOf { it.points }
+        val bust = allValid && DartGameEngine.wouldBust(player.remaining, darts)
+        TurnTotalCard(total, if (bust) null else player.remaining - total)
 
-            SectionTitle("ENTER THREE DARTS", Modifier.fillMaxWidth().padding(top = 4.dp))
-            Text(
-                "Type the number (25 = bull, blank = miss) and pick the ring.",
-                color = DartColors.Muted,
-                fontSize = 12.sp,
+        val finishing = entries.indexOfLast { (it.target ?: 0) != 0 }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Checkbox(
+                checked = finishing >= 0 && entries[finishing].multiplier == 2,
+                enabled = finishing >= 0,
+                onCheckedChange = { checked -> entries[finishing].multiplier = if (checked) 2 else 1 },
+                modifier = Modifier.focusHighlight(CircleShape),
+                colors = CheckboxDefaults.colors(
+                    checkedColor = DartColors.Neon,
+                    checkmarkColor = DartColors.OnNeon,
+                    uncheckedColor = DartColors.Muted,
+                ),
             )
-            entries.forEachIndexed { index, entry ->
-                DartInputRow(index, entry) { updated ->
-                    entries = entries.toMutableList().also { it[index] = updated }
-                }
-            }
+            Text("Last dart was a double", color = DartColors.Text)
+        }
+    }
 
-            if (state.gameType.isCountdown) {
-                val total = darts.sumOf { it.points }
-                val bust = allValid && DartGameEngine.wouldBust(player.remaining, darts)
-                TurnTotalCard(total, if (bust) null else player.remaining - total)
+    NeonButton("SUBMIT TURN", enabled = allValid && !state.isOver) { onSubmit(darts) }
+    OutlineButton("UNDO LAST TURN", enabled = state.canUndo, onClick = onUndo)
 
-                val finishing = entries.indexOfLast { (it.target ?: 0) != 0 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Checkbox(
-                        checked = finishing >= 0 && entries[finishing].multiplier == 2,
-                        enabled = finishing >= 0,
-                        onCheckedChange = { checked ->
-                            entries = entries.toMutableList().also {
-                                it[finishing] = it[finishing].copy(multiplier = if (checked) 2 else 1)
-                            }
-                        },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = DartColors.Neon,
-                            checkmarkColor = DartColors.OnNeon,
-                            uncheckedColor = DartColors.Muted,
-                        ),
-                    )
-                    Text("Last dart was a double", color = DartColors.Text)
-                }
-            }
-
-            NeonButton("SUBMIT TURN", enabled = allValid && !state.isOver) { onSubmit(darts) }
-            OutlineButton("UNDO LAST TURN", enabled = state.canUndo, onClick = onUndo)
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onStats) { Text("MATCH STATS", color = DartColors.Neon) }
-                TextButton(onClick = onNewGame) { Text("NEW GAME", color = DartColors.Muted) }
-            }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        val pill = RoundedCornerShape(50)
+        TextButton(onClick = onStats, modifier = Modifier.focusHighlight(pill)) {
+            Text("MATCH STATS", color = DartColors.Neon)
+        }
+        TextButton(onClick = onNewGame, modifier = Modifier.focusHighlight(pill)) {
+            Text("NEW GAME", color = DartColors.Muted)
         }
     }
 }
@@ -264,7 +320,7 @@ private fun MarkIcon(marks: Int) {
 }
 
 @Composable
-private fun DartInputRow(index: Int, entry: DartEntry, onChange: (DartEntry) -> Unit) {
+private fun DartInputRow(index: Int, entry: DartEntry) {
     val target = entry.target
     val invalid = entry.hit == null
     Row(
@@ -279,22 +335,19 @@ private fun DartInputRow(index: Int, entry: DartEntry, onChange: (DartEntry) -> 
         Text("Dart ${index + 1}", color = DartColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
 
         val fieldShape = RoundedCornerShape(10.dp)
+        val keyboard = rememberDartKeyboard(KeyboardType.Number)
         BasicTextField(
-            value = entry.text,
-            onValueChange = { value ->
-                val digits = value.filter(Char::isDigit).take(2)
-                // A bull can't be trebled; drop back to single.
-                val multiplier = if (digits == "25" && entry.multiplier == 3) 1 else entry.multiplier
-                onChange(entry.copy(text = digits, multiplier = multiplier))
-            },
+            state = entry.number,
+            inputTransformation = entry.input,
             modifier = Modifier
                 .weight(1f)
+                .then(keyboard.modifier)
                 .height(44.dp)
                 .clip(fieldShape)
                 .background(DartColors.Field)
                 .border(1.dp, if (invalid) DartColors.Bust else DartColors.CardBorder, fieldShape),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = keyboard.options,
             textStyle = TextStyle(
                 color = DartColors.Text,
                 fontSize = 22.sp,
@@ -302,7 +355,7 @@ private fun DartInputRow(index: Int, entry: DartEntry, onChange: (DartEntry) -> 
                 textAlign = TextAlign.Center,
             ),
             cursorBrush = SolidColor(DartColors.Neon),
-            decorationBox = { inner ->
+            decorator = { inner ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (entry.text.isEmpty()) {
                         Text("–", color = DartColors.Muted, fontSize = 22.sp)
@@ -319,7 +372,7 @@ private fun DartInputRow(index: Int, entry: DartEntry, onChange: (DartEntry) -> 
                 text = label,
                 selected = !miss && entry.multiplier == m,
                 enabled = !(isBull && m == 3),
-                onClick = { onChange(entry.copy(multiplier = m)) },
+                onClick = { entry.multiplier = m },
             )
         }
     }

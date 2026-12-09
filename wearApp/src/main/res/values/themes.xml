@@ -1,0 +1,7 @@
+<resources>
+    <!-- Dark window so launch matches the app instead of flashing white. -->
+    <style name="Theme.DartScore.Wear" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:colorBackground">@color/app_background</item>
+    </style>
+</resources>

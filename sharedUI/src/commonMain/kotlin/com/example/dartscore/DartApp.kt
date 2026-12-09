@@ -22,6 +22,7 @@ import com.example.dartscore.ui.GameScreen
 import com.example.dartscore.ui.GameViewModel
 import com.example.dartscore.ui.HistoryScreen
 import com.example.dartscore.ui.HistoryViewModel
+import com.example.dartscore.ui.LocalIsTv
 import com.example.dartscore.ui.LegResultScreen
 import com.example.dartscore.ui.MatchScreen
 import com.example.dartscore.ui.QuitMatchDialog
@@ -33,10 +34,13 @@ import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlin.reflect.KClass
 
-/** The whole app, with its ViewModels created from [graph]. */
+/** The whole app, with its ViewModels created from [graph]. Pass [isTv] when driven by a TV remote. */
 @Composable
-fun DartApp(graph: AppGraph) {
-    CompositionLocalProvider(LocalMetroViewModelFactory provides graph.metroViewModelFactory) {
+fun DartApp(graph: AppGraph, isTv: Boolean = false) {
+    CompositionLocalProvider(
+        LocalMetroViewModelFactory provides graph.metroViewModelFactory,
+        LocalIsTv provides isTv,
+    ) {
         DartAppContent()
     }
 }
@@ -95,8 +99,8 @@ private fun DartAppContent() {
             return@DartTheme
         }
 
-        // Back button (Android) / edge swipe (iOS). While the quit dialog is open, the dialog
-        // handles back itself.
+        // Back button (Android, TV remote) / edge swipe (iOS) / Escape (desktop). While the quit
+        // dialog is open, the dialog handles back itself.
         BackHandler(enabled = !confirmQuit) {
             when (state.screen) {
                 MatchScreen.Game, MatchScreen.LegResult -> confirmQuit = true
