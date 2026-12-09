@@ -4,7 +4,24 @@ A darts scorekeeper for Android phones, TVs and Wear OS watches, iOS and desktop
 
 ## Preview
 
-![DartScore app preview: game over, match overview, turn history and player stats](screenshots/internal/preview.png)
+<table>
+  <tr>
+    <th>Android</th>
+    <th>iOS</th>
+    <th>Wear OS</th>
+  </tr>
+  <tr>
+    <td><img src="screenshots/preview/android.png" alt="DartScore setup screen on Android" width="250"></td>
+    <td><img src="screenshots/preview/ios.png" alt="DartScore setup screen on iPhone" width="250"></td>
+    <td><img src="screenshots/preview/wear-os.png" alt="DartScore setup screen on Wear OS" width="200"></td>
+  </tr>
+  <tr>
+    <th colspan="3">Desktop</th>
+  </tr>
+  <tr>
+    <td colspan="3"><img src="screenshots/preview/desktop.png" alt="DartScore setup screen on desktop" width="760"></td>
+  </tr>
+</table>
 
 ## Project structure
 
