@@ -28,5 +28,8 @@ dependencyResolutionManagement {
 }
 
 include(":androidApp")
+include(":desktopApp")
+include(":tvApp")
+include(":wearApp")
 include(":sharedLogic")
 include(":sharedUI")

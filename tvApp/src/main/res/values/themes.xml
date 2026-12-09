@@ -1,0 +1,7 @@
+<resources>
+    <!-- Dark, full-screen window so launch matches the app instead of flashing white. -->
+    <style name="Theme.DartScore.Tv" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:colorBackground">@color/app_background</item>
+    </style>
+</resources>

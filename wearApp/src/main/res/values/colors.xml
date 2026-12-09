@@ -1,0 +1,4 @@
+<resources>
+    <!-- Matches DartColors.Background in sharedUI Theme.kt -->
+    <color name="app_background">#FF0B1219</color>
+</resources>

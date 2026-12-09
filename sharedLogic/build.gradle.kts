@@ -12,6 +12,7 @@ plugins {
 kotlin {
     iosArm64()
     iosSimulatorArm64()
+    jvm()
     android {
         namespace = "com.example.dartscore.sharedLogic"
         compileSdk {
@@ -54,5 +55,5 @@ extensions.configure<androidx.room3.gradle.RoomExtension> {
 
 dependencies {
     // Room's code generator, for each target.
-    listOf("kspAndroid", "kspIosArm64", "kspIosSimulatorArm64").forEach { add(it, libs.room.compiler) }
+    listOf("kspAndroid", "kspIosArm64", "kspIosSimulatorArm64", "kspJvm").forEach { add(it, libs.room.compiler) }
 }

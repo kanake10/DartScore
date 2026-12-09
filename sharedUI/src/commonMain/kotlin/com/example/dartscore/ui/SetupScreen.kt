@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.delete
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -31,14 +35,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -54,7 +58,15 @@ import kotlin.math.sin
 
 private val GameTypeSaver = Saver<GameType, String>(save = { it.name }, restore = { GameType.valueOf(it) })
 
-private val NamesSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
+private val NameFieldsSaver = listSaver<List<TextFieldState>, String>(
+    save = { fields -> fields.map { it.text.toString() } },
+    restore = { names -> names.map(::TextFieldState) },
+)
+
+/** Player names are cut to 14 characters, so they fit on the scoreboard. */
+private val NameLength = InputTransformation {
+    if (length > 14) delete(14, length)
+}
 
 @Composable
 fun SetupScreen(
@@ -65,7 +77,7 @@ fun SetupScreen(
     var gameType by rememberSaveable(stateSaver = GameTypeSaver) { mutableStateOf(GameType.GAME_501) }
     var bestOf by rememberSaveable { mutableIntStateOf(3) }
     var playerCount by rememberSaveable { mutableIntStateOf(2) }
-    var names by rememberSaveable(stateSaver = NamesSaver) { mutableStateOf(List(4) { "" }) }
+    val names = rememberSaveable(saver = NameFieldsSaver) { List(4) { TextFieldState() } }
 
     DartScreen {
         Column(
@@ -113,14 +125,14 @@ fun SetupScreen(
                 Spacer(Modifier.height(4.dp))
                 SectionTitle("PLAYER NAMES")
                 repeat(playerCount) { index ->
+                    val keyboard = rememberDartKeyboard()
                     OutlinedTextField(
-                        value = names[index],
-                        onValueChange = { value ->
-                            names = names.toMutableList().also { it[index] = value.take(14) }
-                        },
+                        state = names[index],
+                        inputTransformation = NameLength,
                         placeholder = { Text("Player ${index + 1}", color = DartColors.Muted) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().then(keyboard.modifier),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        keyboardOptions = keyboard.options,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = DartColors.Text,
@@ -136,7 +148,7 @@ fun SetupScreen(
 
                 Spacer(Modifier.height(10.dp))
                 NeonButton("START GAME") {
-                    val finalNames = List(playerCount) { i -> names[i].trim().ifBlank { "Player ${i + 1}" } }
+                    val finalNames = List(playerCount) { i -> names[i].text.toString().trim().ifBlank { "Player ${i + 1}" } }
                     onStart(gameType, finalNames, bestOf)
                 }
                 if (onHistory != null) {
@@ -185,7 +197,8 @@ private val boardNumbers = listOf(20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 
 fun DartboardHero(modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     Canvas(modifier.clipToBounds().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-        val radius = size.width * 0.46f
+        // Phone-sized board on wider screens too, so the same part shows above the wordmark.
+        val radius = minOf(size.width * 0.46f, 190.dp.toPx())
         val center = Offset(size.width / 2, radius + 18.dp.toPx())
 
         drawCircle(Color(0xFF05080B), radius, center)

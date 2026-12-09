@@ -9,22 +9,39 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.geometry.Offset
@@ -33,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
@@ -75,20 +93,79 @@ fun DartTheme(content: @Composable () -> Unit) {
 }
 
 /**
+ * True when the app runs on a TV and is driven by a remote. Screens then keep the recommended 5%
+ * margin from the screen edges (48dp × 27dp), which some TVs crop, and text fields open the
+ * keyboard only when OK is pressed on them, not whenever focus passes through.
+ */
+val LocalIsTv = staticCompositionLocalOf { false }
+
+private val TvScreenPadding = PaddingValues(horizontal = 48.dp, vertical = 27.dp)
+
+/** How a text field opens the keyboard: pass [options] to the field and put [modifier] on it. */
+class DartKeyboard(val options: KeyboardOptions, val modifier: Modifier)
+
+/**
+ * Opens the keyboard as soon as a text field gains focus, except on TV: there focus passes through
+ * fields on the way to other buttons, so the keyboard waits until OK is pressed on the field.
+ */
+@Composable
+fun rememberDartKeyboard(keyboardType: KeyboardType = KeyboardType.Unspecified): DartKeyboard {
+    val isTv = LocalIsTv.current
+    // On TV: whether OK was pressed since the field gained focus.
+    var opened by remember { mutableStateOf(false) }
+    val options = KeyboardOptions(keyboardType = keyboardType, showKeyboardOnFocus = !isTv || opened)
+    val modifier = if (!isTv) {
+        Modifier
+    } else {
+        Modifier
+            .onFocusChanged { if (!it.isFocused) opened = false }
+            .onPreviewKeyEvent { event ->
+                val ok = event.key == Key.DirectionCenter || event.key == Key.Enter
+                // Turning showKeyboardOnFocus on while focused starts typing and shows the keyboard.
+                if (ok && event.type == KeyEventType.KeyDown && !opened) {
+                    opened = true
+                    true
+                } else {
+                    false
+                }
+            }
+    }
+    return DartKeyboard(options, modifier)
+}
+
+/** How wide a single column of content grows: wider screens centre it instead of stretching it. */
+val MaxContentWidth = 600.dp
+
+/**
  * Full-screen gradient background that keeps content clear of system bars and the keyboard.
+ * Content is centred and at most [maxContentWidth] wide.
  * Tapping empty space dismisses the keyboard (the iOS number pad has no Done key).
  */
 @Composable
-fun DartScreen(content: @Composable BoxScope.() -> Unit) {
+fun DartScreen(maxContentWidth: Dp = MaxContentWidth, content: @Composable BoxScope.() -> Unit) {
     val focusManager = LocalFocusManager.current
     Box(
         Modifier
             .fillMaxSize()
             .background(ScreenBrush)
             .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
-            .safeDrawingPadding(),
-        content = content,
-    )
+            .safeDrawingPadding()
+            .padding(if (LocalIsTv.current) TvScreenPadding else PaddingValues(0.dp)),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(Modifier.fillMaxHeight().widthIn(max = maxContentWidth).fillMaxWidth(), content = content)
+    }
+}
+
+/**
+ * Outlines an element in white while it has focus, so a TV remote or a keyboard shows where it
+ * is. Put it before the element's `clickable` (or on a Material button). Touch and mouse don't
+ * focus buttons, so they never show it.
+ */
+fun Modifier.focusHighlight(shape: Shape): Modifier = composed {
+    var focused by remember { mutableStateOf(false) }
+    onFocusChanged { focused = it.hasFocus }
+        .then(if (focused) Modifier.border(3.dp, DartColors.Text, shape) else Modifier)
 }
 
 @Composable
@@ -153,6 +230,7 @@ fun Pill(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick
     Box(
         modifier
             .height(46.dp)
+            .focusHighlight(shape)
             .clip(shape)
             .background(if (selected) DartColors.Neon else DartColors.Card)
             .border(1.dp, if (selected) DartColors.Neon else DartColors.CardBorder, shape)
@@ -175,6 +253,7 @@ fun NeonButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = t
         modifier
             .fillMaxWidth()
             .height(52.dp)
+            .focusHighlight(shape)
             .clip(shape)
             .background(
                 if (enabled) {
@@ -203,6 +282,7 @@ fun OutlineButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
         modifier
             .fillMaxWidth()
             .height(46.dp)
+            .focusHighlight(shape)
             .clip(shape)
             .background(DartColors.Card)
             .border(1.5.dp, if (enabled) DartColors.Text.copy(alpha = 0.8f) else DartColors.CardBorder, shape)
@@ -286,6 +366,7 @@ fun CircleChoice(
     Box(
         Modifier
             .size(38.dp)
+            .focusHighlight(CircleShape)
             .clip(CircleShape)
             .background(if (selected) DartColors.Neon else DartColors.Field)
             .border(1.5.dp, if (selected) DartColors.Neon else DartColors.CardBorder, CircleShape)
