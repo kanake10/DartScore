@@ -1,6 +1,6 @@
 # DartScore
 
-A darts scorekeeper for Android phones, TVs and Wear OS watches, iOS and desktop, built with Kotlin Multiplatform. Score 501/301 and Cricket games, catch busts automatically, and review full match statistics.
+A darts scorekeeper for Android phones, TVs and Wear OS watches, iOS, desktop and the web, built with Kotlin Multiplatform. Score 501/301 and Cricket games, catch busts automatically, and review full match statistics.
 
 ## Preview
 
@@ -32,6 +32,7 @@ A darts scorekeeper for Android phones, TVs and Wear OS watches, iOS and desktop
 - `wearApp/` – the Wear OS app: the shared game logic and ViewModels with screens built for a small, round display (Wear Compose Material 3)
 - `iosApp/` – the iOS app, which hosts the shared Compose UI
 - `desktopApp/` – the desktop app (macOS, Windows, Linux), which hosts the shared Compose UI in a window
+- `webApp/` – the web app: the shared Compose UI compiled to WebAssembly (Kotlin/Wasm). Match history is stored with SQLite WASM, run in a web worker (`sharedLogic/web-worker/`)
 
 ## Run
 
@@ -40,4 +41,5 @@ A darts scorekeeper for Android phones, TVs and Wear OS watches, iOS and desktop
 - **Wear OS:** `./gradlew :wearApp:installDebug` onto a watch or Wear OS emulator. Pick each dart with the crown (or a swipe) and tap S, D or T; swipe right to go back
 - **iOS:** open `iosApp/` in Xcode and run
 - **Desktop:** `./gradlew :desktopApp:run`. Package an installer for the current OS with `./gradlew :desktopApp:packageDistributionForCurrentOS` (.dmg, .msi or .deb). Press Escape to go back.
+- **Web:** `./gradlew :webApp:wasmJsBrowserDevelopmentRun` serves it locally and opens a browser. Build a deployable site with `./gradlew :webApp:wasmJsBrowserDistribution` (output in `webApp/build/dist/wasmJs/productionExecutable/`). Needs a browser with WasmGC support (current Chrome, Firefox, Safari or Edge). To save match history, the host must send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`; the dev server already does. Without them the app still works, but history is lost when the page closes.
 

@@ -20,6 +20,12 @@ kotlin {
         }
     }
     jvm()
+    wasmJs {
+        browser {
+            // These tests need a browser to load Skia; they already run on the JVM, Android and iOS.
+            testTask { enabled = false }
+        }
+    }
     android {
         namespace = "com.example.dartscore.sharedUI"
         compileSdk {
@@ -84,4 +90,9 @@ kotlin {
 
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
+}
+
+// The wasmJs browser tests are off (see the wasmJs target), so skip their Compose setup check.
+tasks.matching { it.name == "checkComposeUiTestConfigurationForWasmJs" }.configureEach {
+    enabled = false
 }

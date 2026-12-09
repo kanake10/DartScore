@@ -13,6 +13,13 @@ kotlin {
     iosArm64()
     iosSimulatorArm64()
     jvm()
+    wasmJs {
+        browser {
+            // Tests run in Node.js instead, so they need no browser installed.
+            testTask { enabled = false }
+        }
+        nodejs()
+    }
     android {
         namespace = "com.example.dartscore.sharedLogic"
         compileSdk {
@@ -38,10 +45,20 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(libs.room.runtime)
-            implementation(libs.sqlite.bundled)
             api(libs.kotlinx.coroutines.core)
             // Match state is serializable so an unfinished match survives process death.
             api(libs.kotlinx.serialization.json)
+        }
+        // The native SQLite build, for every platform but the browser.
+        androidMain.dependencies { implementation(libs.sqlite.bundled) }
+        iosMain.dependencies { implementation(libs.sqlite.bundled) }
+        jvmMain.dependencies { implementation(libs.sqlite.bundled) }
+        wasmJsMain.dependencies {
+            // In the browser, SQLite runs as WebAssembly in a web worker (web-worker/worker.js)
+            // and stores the database in the Origin Private File System.
+            implementation(libs.sqlite.web)
+            implementation(libs.kotlinx.browser)
+            npm("dartscore-sqlite-worker", file("web-worker"))
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -55,5 +72,5 @@ extensions.configure<androidx.room3.gradle.RoomExtension> {
 
 dependencies {
     // Room's code generator, for each target.
-    listOf("kspAndroid", "kspIosArm64", "kspIosSimulatorArm64", "kspJvm").forEach { add(it, libs.room.compiler) }
+    listOf("kspAndroid", "kspIosArm64", "kspIosSimulatorArm64", "kspJvm", "kspWasmJs").forEach { add(it, libs.room.compiler) }
 }

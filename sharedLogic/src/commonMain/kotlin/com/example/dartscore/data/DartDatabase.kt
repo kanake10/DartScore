@@ -17,7 +17,7 @@ import androidx.room3.ColumnTypeConverters
 import androidx.room3.Upsert
 import androidx.room3.PrimaryKey
 import androidx.room3.Insert
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.SQLiteDriver
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.flow.Flow
 
@@ -110,8 +110,17 @@ expect object DartDatabaseConstructor : RoomDatabaseConstructor<DartDatabase> {
 
 internal const val DATABASE_NAME = "dartscore.db"
 
-internal fun buildDartDatabase(path: String, queryContext: CoroutineContext): DartDatabase =
+/** The SQLite driver for this platform: the bundled native build, or SQLite WASM in the browser. */
+internal expect fun platformSQLiteDriver(): SQLiteDriver
+
+/** Where database queries run: [kotlinx.coroutines.Dispatchers.IO] where it exists. */
+internal expect val databaseQueryContext: CoroutineContext
+
+internal fun buildDartDatabase(
+    path: String,
+    queryContext: CoroutineContext = databaseQueryContext,
+): DartDatabase =
     Room.databaseBuilder<DartDatabase>(path) { DartDatabaseConstructor.initialize() }
-        .setDriver(BundledSQLiteDriver())
+        .setDriver(platformSQLiteDriver())
         .setQueryCoroutineContext(queryContext)
         .build()
