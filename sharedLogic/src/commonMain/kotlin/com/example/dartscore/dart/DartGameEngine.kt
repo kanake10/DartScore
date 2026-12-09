@@ -3,11 +3,14 @@ package com.example.dartscore.dart
 /** Pure scoring rules. Every function returns a new [GameState]; nothing is mutated. */
 object DartGameEngine {
 
-    fun newGame(gameType: GameType, playerNames: List<String>): GameState {
+    /** A fresh leg. [startingPlayer] throws first. */
+    fun newGame(gameType: GameType, playerNames: List<String>, startingPlayer: Int = 0): GameState {
         require(playerNames.isNotEmpty()) { "At least one player is needed" }
+        require(startingPlayer in playerNames.indices) { "Starting player out of range" }
         return GameState(
             gameType = gameType,
             players = playerNames.map { PlayerState(name = it, remaining = gameType.startingScore) },
+            currentPlayer = startingPlayer,
         )
     }
 

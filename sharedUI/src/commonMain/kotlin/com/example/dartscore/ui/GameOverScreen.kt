@@ -33,7 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.dartscore.dart.GameState
+import com.example.dartscore.dart.MatchState
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -43,12 +43,13 @@ private val goldBrushColors = listOf(Color(0xFFFFE680), DartColors.Gold, DartCol
 
 @Composable
 fun GameOverScreen(
-    state: GameState,
+    match: MatchState,
     onNewGame: () -> Unit,
     onStats: () -> Unit,
     onUndo: () -> Unit,
 ) {
-    val winner = state.players[state.winner ?: 0].name
+    val winnerIndex = match.winner ?: 0
+    val winner = match.playerNames[winnerIndex]
     Box(
         Modifier
             .fillMaxSize()
@@ -83,6 +84,18 @@ fun GameOverScreen(
                         textAlign = TextAlign.Center,
                     ),
                 )
+                if (match.bestOf > 1) {
+                    val scores = match.legScores
+                    Text(
+                        "the match ${scores[winnerIndex]}–${scores.filterIndexed { i, _ -> i != winnerIndex }.max()}",
+                        color = DartColors.Text,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    MatchScoreCard(match.playerNames, scores, match.bestOf, highlight = winnerIndex)
+                    LegRecord(match.finishedLegs.map { it.toSavedLeg() }, match.playerNames)
+                }
                 Spacer(Modifier.height(16.dp))
                 NeonButton("NEW GAME", onClick = onNewGame)
                 OutlineButton("MATCH STATISTICS", onClick = onStats)

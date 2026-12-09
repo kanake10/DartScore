@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dartscore.dart.GameState
+import com.example.dartscore.dart.MatchState
 import com.example.dartscore.dart.MatchStats
 import com.example.dartscore.dart.PlayerStats
 import com.example.dartscore.dart.cricketTargets
@@ -47,30 +48,14 @@ import com.example.dartscore.dart.oneDecimal
 private val tabs = listOf("Overview", "History", "Stats")
 
 @Composable
-fun StatsScreen(state: GameState, onBack: () -> Unit) {
+fun StatsScreen(match: MatchState, onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
-    val stats = MatchStats.forGame(state)
+    val state = match.currentLeg
+    val stats = MatchStats.forMatch(match)
 
     DartScreen {
         Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Canvas(Modifier.size(18.dp)) {
-                        val s = size.width
-                        val stroke = 2.5.dp.toPx()
-                        drawLine(DartColors.Text, Offset(s * 0.7f, 0f), Offset(s * 0.2f, s / 2), stroke, StrokeCap.Round)
-                        drawLine(DartColors.Text, Offset(s * 0.2f, s / 2), Offset(s * 0.7f, s), stroke, StrokeCap.Round)
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Text("Match Statistics", color = DartColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            }
+            TopBar("Match Statistics", onBack)
 
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 tabs.forEachIndexed { i, label ->
@@ -98,9 +83,9 @@ fun StatsScreen(state: GameState, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 when (tab) {
-                    0 -> Overview(state, stats) { tab = 1 }
-                    1 -> HistoryList(state, showDarts = true)
-                    else -> stats.forEachIndexed { i, s -> DetailCard(state, i, s) }
+                    0 -> Overview(match, stats) { tab = 1 }
+                    1 -> MatchHistory(match)
+                    else -> stats.forEachIndexed { i, s -> DetailCard(state, i, s, highlighted = match.winner == i) }
                 }
             }
         }
@@ -108,7 +93,24 @@ fun StatsScreen(state: GameState, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Overview(state: GameState, stats: List<PlayerStats>, onHistory: () -> Unit) {
+private fun MatchHistory(match: MatchState) {
+    if (match.bestOf == 1) {
+        HistoryList(match.currentLeg, showDarts = true)
+        return
+    }
+    val legs = match.completedLegs.map { it.number to it.game }.toMutableList()
+    // The leg being played, unless it was only just started.
+    if (match.currentLeg.turns.isNotEmpty() || legs.isEmpty()) legs += match.legNumber to match.currentLeg
+    legs.forEach { (number, game) ->
+        val winner = game.winner?.let { " · won by ${match.playerNames[it]}" } ?: " · in progress"
+        SectionTitle("LEG $number$winner".uppercase())
+        HistoryList(game, showDarts = true)
+    }
+}
+
+@Composable
+private fun Overview(match: MatchState, stats: List<PlayerStats>, onHistory: () -> Unit) {
+    val state = match.currentLeg
     val countdown = state.gameType.isCountdown
     Row(
         Modifier
@@ -120,9 +122,13 @@ private fun Overview(state: GameState, stats: List<PlayerStats>, onHistory: () -
     ) {
         SummaryCell("Game Type", state.gameType.label, Modifier.weight(1f))
         VerticalRule()
-        SummaryCell("Players", state.players.size.toString(), Modifier.weight(1f))
+        if (match.bestOf > 1) {
+            SummaryCell("Legs (Bo${match.bestOf})", match.legScores.joinToString("–"), Modifier.weight(1f))
+        } else {
+            SummaryCell("Players", state.players.size.toString(), Modifier.weight(1f))
+        }
         VerticalRule()
-        SummaryCell("Winner", state.winner?.let { state.players[it].name } ?: "—", Modifier.weight(1f))
+        SummaryCell("Winner", match.winner?.let { match.playerNames[it] } ?: "—", Modifier.weight(1f))
     }
 
     Spacer(Modifier.height(4.dp))
@@ -186,7 +192,7 @@ private fun Overview(state: GameState, stats: List<PlayerStats>, onHistory: () -
 }
 
 @Composable
-private fun DetailCard(state: GameState, index: Int, s: PlayerStats) {
+private fun DetailCard(state: GameState, index: Int, s: PlayerStats, highlighted: Boolean) {
     val countdown = state.gameType.isCountdown
     val player = state.players[index]
     val lines = if (countdown) {
@@ -209,7 +215,7 @@ private fun DetailCard(state: GameState, index: Int, s: PlayerStats) {
             "Numbers closed" to "${cricketTargets.count { player.marks(it) >= 3 }} / ${cricketTargets.size}",
         )
     }
-    DartCard(Modifier.fillMaxWidth(), highlighted = state.winner == index) {
+    DartCard(Modifier.fillMaxWidth(), highlighted = highlighted) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(s.name, color = DartColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             lines.forEach { (label, value) ->

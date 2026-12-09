@@ -48,6 +48,7 @@ import com.example.dartscore.dart.DartGameEngine
 import com.example.dartscore.dart.DartHit
 import com.example.dartscore.dart.GameState
 import com.example.dartscore.dart.GameType
+import com.example.dartscore.dart.MatchState
 import com.example.dartscore.dart.PlayerState
 import com.example.dartscore.dart.cricketTargets
 
@@ -60,14 +61,15 @@ private data class DartEntry(val text: String = "", val multiplier: Int = 1) {
 
 @Composable
 fun GameScreen(
-    state: GameState,
+    match: MatchState,
     onSubmit: (List<DartHit>) -> Unit,
     onUndo: () -> Unit,
     onStats: () -> Unit,
     onNewGame: () -> Unit,
 ) {
-    // Fresh, empty darts whenever a turn is submitted or undone.
-    var entries by remember(state.turns.size) { mutableStateOf(List(3) { DartEntry() }) }
+    val state = match.currentLeg
+    // Fresh, empty darts whenever a turn is submitted or undone, and for each new leg.
+    var entries by remember(match.legNumber, state.turns.size) { mutableStateOf(List(3) { DartEntry() }) }
     val hits = entries.map { it.hit }
     val allValid = hits.all { it != null }
     val darts = hits.map { it ?: DartHit.MISS }
@@ -79,7 +81,8 @@ fun GameScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             GameHeader(state.gameType)
-            Scoreboard(state)
+            LegBar(match)
+            Scoreboard(state, match)
 
             if (state.gameType == GameType.CRICKET) {
                 Text(
@@ -148,14 +151,14 @@ fun GameScreen(
 }
 
 @Composable
-fun Scoreboard(state: GameState) {
+fun Scoreboard(state: GameState, match: MatchState? = null) {
     state.players.withIndex().chunked(2).forEach { row ->
         Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             row.forEach { (index, player) ->
-                PlayerCard(state, index, player, Modifier.weight(1f).fillMaxHeight())
+                PlayerCard(state, index, player, match, Modifier.weight(1f).fillMaxHeight())
             }
             if (row.size == 1) Spacer(Modifier.weight(1f))
         }
@@ -163,7 +166,7 @@ fun Scoreboard(state: GameState) {
 }
 
 @Composable
-private fun PlayerCard(state: GameState, index: Int, player: PlayerState, modifier: Modifier) {
+private fun PlayerCard(state: GameState, index: Int, player: PlayerState, match: MatchState?, modifier: Modifier) {
     val active = index == state.currentPlayer && !state.isOver
     val cricket = state.gameType == GameType.CRICKET
     val compact = state.players.size > 2
@@ -175,6 +178,10 @@ private fun PlayerCard(state: GameState, index: Int, player: PlayerState, modifi
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(player.name, color = DartColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                // Leg tally only matters when more than one leg is played.
+                if (match != null && match.bestOf > 1) {
+                    LegPips(match.legsWon(index), match.legsToWin, Modifier.padding(top = 4.dp))
+                }
                 Text(
                     (if (cricket) player.cricketScore else player.remaining).toString(),
                     color = DartColors.Text,

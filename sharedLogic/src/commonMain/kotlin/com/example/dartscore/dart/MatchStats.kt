@@ -29,20 +29,28 @@ object MatchStats {
     /** A turn started on a score that could be finished this turn. */
     fun isOnAFinish(remaining: Int): Boolean = remaining in 2..170 && remaining !in noFinish
 
-    fun forGame(state: GameState): List<PlayerStats> = state.players.mapIndexed { index, player ->
-        val turns = state.turns.filter { it.playerIndex == index }
-        PlayerStats(
-            name = player.name,
-            turns = turns.size,
-            dartsThrown = turns.size * 3,
-            totalScored = turns.sumOf { it.scored },
-            highestTurn = turns.maxOfOrNull { if (state.gameType.isCountdown) it.scored else it.marks } ?: 0,
-            busts = turns.count { it.bust },
-            checkoutAttempts = if (state.gameType.isCountdown) turns.count { isOnAFinish(it.scoreBefore) } else 0,
-            checkouts = turns.count { it.checkout },
-            totalMarks = turns.sumOf { it.marks },
-        )
-    }
+    fun forGame(state: GameState): List<PlayerStats> =
+        forTurns(state.gameType, state.players.map { it.name }, state.turns)
+
+    /** Stats across every leg of a match, including the one in progress. */
+    fun forMatch(match: MatchState): List<PlayerStats> =
+        forTurns(match.gameType, match.playerNames, match.completedLegs.flatMap { it.game.turns } + match.currentLeg.turns)
+
+    private fun forTurns(gameType: GameType, names: List<String>, allTurns: List<TurnRecord>): List<PlayerStats> =
+        names.mapIndexed { index, name ->
+            val turns = allTurns.filter { it.playerIndex == index }
+            PlayerStats(
+                name = name,
+                turns = turns.size,
+                dartsThrown = turns.size * 3,
+                totalScored = turns.sumOf { it.scored },
+                highestTurn = turns.maxOfOrNull { if (gameType.isCountdown) it.scored else it.marks } ?: 0,
+                busts = turns.count { it.bust },
+                checkoutAttempts = if (gameType.isCountdown) turns.count { isOnAFinish(it.scoreBefore) } else 0,
+                checkouts = turns.count { it.checkout },
+                totalMarks = turns.sumOf { it.marks },
+            )
+        }
 }
 
 fun Double.oneDecimal(): String {
