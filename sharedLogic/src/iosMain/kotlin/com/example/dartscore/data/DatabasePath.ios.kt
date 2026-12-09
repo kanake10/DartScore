@@ -1,17 +1,13 @@
 package com.example.dartscore.data
 
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
 
-/** The app's match history, stored in its Application Support folder. Opened on first use. */
-val matchRepository: MatchRepository by lazy { openMatchRepository() }
-
+/** Where the app keeps its match history: its Application Support folder. */
 @OptIn(ExperimentalForeignApi::class)
-private fun openMatchRepository(): MatchRepository {
+fun databasePath(): String {
     val directory = NSFileManager.defaultManager.URLForDirectory(
         directory = NSApplicationSupportDirectory,
         inDomain = NSUserDomainMask,
@@ -19,6 +15,5 @@ private fun openMatchRepository(): MatchRepository {
         create = true,
         error = null,
     )
-    val path = requireNotNull(directory?.path) { "No Application Support folder" } + "/$DATABASE_NAME"
-    return MatchRepository(buildDartDatabase(path, Dispatchers.IO))
+    return requireNotNull(directory?.path) { "No Application Support folder" } + "/$DATABASE_NAME"
 }

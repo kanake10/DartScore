@@ -1,5 +1,7 @@
 package com.example.dartscore.dart
 
+import kotlinx.serialization.Serializable
+
 /** Match lengths offered at setup: best of 1, 3, 5 … 21 legs. */
 val bestOfOptions: List<Int> = (1..21 step 2).toList()
 
@@ -7,6 +9,7 @@ val bestOfOptions: List<Int> = (1..21 step 2).toList()
 fun legsToWin(bestOf: Int): Int = bestOf / 2 + 1
 
 /** A finished leg, kept for the leg-by-leg record. */
+@Serializable
 data class LegResult(
     /** 1-based. */
     val number: Int,
@@ -24,6 +27,7 @@ data class LegResult(
  * A best-of-N-legs match. The leg being played is [currentLeg]; once it has a winner it is
  * still "current" (so the winning turn can be undone) until [MatchEngine.nextLeg] files it.
  */
+@Serializable
 data class MatchState(
     /** When the match started, in epoch milliseconds. Also its id in the database. */
     val id: Long,

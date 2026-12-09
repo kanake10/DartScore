@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import com.example.dartscore.data.matchRepository
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -19,9 +18,9 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
 
-        val repository = matchRepository(applicationContext)
+        val graph = (application as DartScoreApplication).appGraph
         setContent {
-            DartApp(repository)
+            DartApp(graph)
         }
     }
 }
@@ -29,5 +28,5 @@ class MainActivity : ComponentActivity() {
 @Preview
 @Composable
 fun DartAppAndroidPreview() {
-    DartApp()
+    DartAppPreview()
 }

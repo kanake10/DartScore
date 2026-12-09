@@ -1,5 +1,8 @@
 package com.example.dartscore.dart
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class GameType(val startingScore: Int, val label: String) {
     GAME_301(301, "301"),
     GAME_501(501, "501"),
@@ -15,6 +18,7 @@ val cricketTargets = listOf(20, 19, 18, 17, 16, 15, 25)
  * One dart. [target] is 1..20, 25 for the bull, or 0 for a miss.
  * [multiplier] is 1 (single), 2 (double) or 3 (treble).
  */
+@Serializable
 data class DartHit(
     val target: Int,
     val multiplier: Int = 1,
@@ -39,6 +43,7 @@ data class DartHit(
     }
 }
 
+@Serializable
 data class PlayerState(
     val name: String,
     val remaining: Int,
@@ -49,6 +54,7 @@ data class PlayerState(
 }
 
 /** What happened in one submitted turn, kept for history and statistics. */
+@Serializable
 data class TurnRecord(
     val playerIndex: Int,
     val playerName: String,
@@ -65,12 +71,14 @@ data class TurnRecord(
     val marks: Int = 0,
 )
 
+@Serializable
 data class GameSnapshot(
     val players: List<PlayerState>,
     val currentPlayer: Int,
     val winner: Int?,
 )
 
+@Serializable
 data class GameState(
     val gameType: GameType,
     val players: List<PlayerState>,
