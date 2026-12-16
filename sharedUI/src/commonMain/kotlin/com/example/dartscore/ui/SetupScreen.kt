@@ -147,8 +147,8 @@ fun SetupScreen(
                 }
 
                 Spacer(Modifier.height(10.dp))
-                NeonButton("START GAME") {
-                    val finalNames = List(playerCount) { i -> names[i].text.toString().trim().ifBlank { "Player ${i + 1}" } }
+                val finalNames = List(playerCount) { i -> names[i].text.toString().trim() }
+                NeonButton("START GAME", enabled = finalNames.none { it.isBlank() }) {
                     onStart(gameType, finalNames, bestOf)
                 }
                 if (onHistory != null) {

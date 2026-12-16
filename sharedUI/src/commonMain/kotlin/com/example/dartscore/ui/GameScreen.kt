@@ -59,7 +59,7 @@ import com.example.dartscore.dart.MatchState
 import com.example.dartscore.dart.PlayerState
 import com.example.dartscore.dart.cricketTargets
 
-/** What the player has typed for one dart: the number (blank means a miss) and the ring. */
+/** What the player has typed for one dart: the number (0 means a miss) and the ring. */
 @Stable
 private class DartEntry(text: String = "", initialMultiplier: Int = 1) {
     val number = TextFieldState(text)
@@ -168,13 +168,14 @@ private fun TurnEntry(
     onNewGame: () -> Unit,
 ) {
     val hits = entries.map { it.hit }
-    val allValid = hits.all { it != null }
+    val allEntered = entries.all { it.text.isNotBlank() }
+    val allValid = allEntered && hits.all { it != null }
     val darts = hits.map { it ?: DartHit.MISS }
     val player = state.players[state.currentPlayer]
 
     SectionTitle("ENTER THREE DARTS", Modifier.fillMaxWidth().padding(top = 4.dp))
     Text(
-        "Type the number (25 = bull, blank = miss) and pick the ring.",
+        "Type the number (25 = bull, 0 = miss) and pick the ring.",
         color = DartColors.Muted,
         fontSize = 12.sp,
     )
