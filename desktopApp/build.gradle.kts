@@ -14,7 +14,7 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "com.example.dartscore.MainKt"
+        mainClass = "com.kanake10.dartscore.MainKt"
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)

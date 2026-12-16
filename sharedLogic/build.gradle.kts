@@ -21,7 +21,7 @@ kotlin {
         nodejs()
     }
     android {
-        namespace = "com.example.dartscore.sharedLogic"
+        namespace = "com.kanake10.dartscore.sharedLogic"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()

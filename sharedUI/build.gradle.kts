@@ -27,7 +27,7 @@ kotlin {
         }
     }
     android {
-        namespace = "com.example.dartscore.sharedUI"
+        namespace = "com.kanake10.dartscore.sharedUI"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
