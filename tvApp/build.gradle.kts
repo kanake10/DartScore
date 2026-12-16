@@ -17,7 +17,7 @@ dependencies {
 }
 
 android {
-    namespace = "com.example.dartscore.tv"
+    namespace = "com.kanake10.dartscore.tv"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -25,7 +25,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.dartscore.tv"
+        applicationId = "com.kanake10.dartscore.tv"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1

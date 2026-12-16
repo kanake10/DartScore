@@ -24,7 +24,7 @@ dependencies {
 }
 
 android {
-    namespace = "com.example.dartscore.wear"
+    namespace = "com.kanake10.dartscore.wear"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -32,7 +32,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.dartscore.wear"
+        applicationId = "com.kanake10.dartscore.wear"
         // Wear OS 3, the oldest version Play accepts new watch apps for.
         minSdk = 30
         targetSdk = libs.versions.android.targetSdk.get().toInt()
